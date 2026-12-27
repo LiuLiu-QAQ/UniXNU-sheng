@@ -5,8 +5,6 @@ workflows:
     max_build_duration: 120
     environment:
       xcode: 26.4
-      vars:
-        GITHUB_TOKEN: ""
     cache:
       cache_paths:
         - $HOME/Library/Caches/Homebrew
