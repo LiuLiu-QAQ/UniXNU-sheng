@@ -46,7 +46,7 @@ workflows:
           export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
           echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$CM_ENV"
           xcodebuild -version
-          brew install python@3.14 dtc llvm lld cmake mtools ninja bison pkgconf rustup blacktop/tap/ipsw unifdef zstd openssl@3 glslang
+          brew install python@3.14 dtc llvm lld cmake mtools ninja bison pkgconf blacktop/tap/ipsw unifdef zstd openssl@3 glslang
           LLVM_PREFIX=$(brew --prefix llvm)
           LLD_PREFIX=$(brew --prefix lld)
           BISON_PREFIX=$(brew --prefix bison)
@@ -60,17 +60,17 @@ workflows:
           echo "UNIXNU_NATIVEMETAL_DIR=$NATIVE_METAL_DIR" >> "$CM_ENV"
           export PATH="$HOME/.cargo/bin:$BISON_PREFIX/bin:/opt/homebrew/opt/python@3.14/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
           echo "PATH=$PATH" >> "$CM_ENV"
-          RUST_CHANNEL="stable"
-          if [ -f ../NativeMetal/rust-toolchain.toml ]; then
-            RUST_CHANNEL=$(python3 - <<'PY'
-          import tomllib
-          print(tomllib.load(open('../NativeMetal/rust-toolchain.toml','rb'))['toolchain'].get('channel','stable'))
-          PY
-            )
-          fi
-          rustup toolchain install "$RUST_CHANNEL" --profile minimal --component rust-src || true
-          rustup default "$RUST_CHANNEL" || true
+          # Use official rustup in ~/.cargo/bin so UniXNU finds cargo/rustc/rustup and rust-src.
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs -o /tmp/rustup-init.sh
+          sh /tmp/rustup-init.sh -y --no-modify-path --profile minimal --default-toolchain 1.98.0 --component rust-src
+          export PATH="$HOME/.cargo/bin:$PATH"
+          echo "PATH=$PATH" >> "$CM_ENV"
+          rustup default 1.98.0 || rustup default stable
+          rustup component add rust-src
           python3 --version
+          cargo --version
+          rustc --version
+          rustup component list --installed | grep rust-src
       - name: Prepare and package macOS
         script: |
           set -e
