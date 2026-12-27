@@ -1,0 +1,104 @@
+workflows:
+  macos-dualboot:
+    name: sheng macOS 16k 8GB dualboot
+    instance_type: mac_mini_m2
+    max_build_duration: 120
+    environment:
+      xcode: 26.4
+      vars:
+        GITHUB_TOKEN: ""
+    cache:
+      cache_paths:
+        - $HOME/Library/Caches/Homebrew
+        - $CM_BUILD_DIR/.seed-cache
+    artifacts:
+      - UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos/boot/boot*.img
+      - UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos/payload/payload.img
+      - UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos/kernel/kernel.macho
+      - UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos/package.manifest.json
+      - UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos/userdata/*.zst
+      - UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos/userdata/*.json
+      - sheng-dualboot-build.json
+    scripts:
+      - name: Checkout pinned sources and restore seed
+        script: |
+          set -e
+          git submodule update --init --recursive
+          cd ..
+          git clone https://github.com/UniXNU/UniXNU.git
+          git -C UniXNU checkout 1fdfbc52d9d3aa72e29ac7ff686a02887d22c1eb
+          git -C UniXNU submodule update --init --recursive
+          git clone https://github.com/UniXNU/NativeMetal.git
+          git -C NativeMetal checkout 100be55dc19f8387753a0dee00e3eee9fc9fedf5
+          git clone https://github.com/UniXNU/uefi-sheng.git
+          git -C uefi-sheng checkout f8cd5789f33614fabee0901fbb512b050efbaa58
+          cd "$CM_BUILD_DIR"
+          mkdir -p UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos/runtime
+          if [ -f .seed-cache/data.dbr ]; then
+            cp .seed-cache/data.dbr UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos/runtime/data.dbr
+          fi
+      - name: Select Xcode and install tools
+        script: |
+          set -e
+          XCODE_DEV=$(ls -d /Applications/Xcode*26.4*.app/Contents/Developer 2>/dev/null | head -n 1)
+          if [ -z "$XCODE_DEV" ]; then
+            XCODE_DEV=$(ls -d /Applications/Xcode*26.*.app/Contents/Developer 2>/dev/null | sort -V | tail -n 1)
+          fi
+          export DEVELOPER_DIR="$XCODE_DEV"
+          export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+          echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$CM_ENV"
+          xcodebuild -version
+          brew install python@3.14 dtc llvm lld cmake mtools ninja bison pkgconf rustup blacktop/tap/ipsw unifdef zstd openssl@3 glslang
+          LLVM_PREFIX=$(brew --prefix llvm)
+          LLD_PREFIX=$(brew --prefix lld)
+          BISON_PREFIX=$(brew --prefix bison)
+          mkdir -p uefi-toolchain
+          for n in clang llvm-lib llvm-rc llvm-nm llvm-objcopy; do ln -sf "$LLVM_PREFIX/bin/$n" "uefi-toolchain/$n"; done
+          ln -sf "$LLD_PREFIX/bin/lld-link" uefi-toolchain/lld-link
+          echo "CLANG_BIN=$(pwd)/uefi-toolchain/" >> "$CM_ENV"
+          export NATIVE_METAL_DIR="$(cd ../NativeMetal && pwd)"
+          export UNIXNU_NATIVEMETAL_DIR="$NATIVE_METAL_DIR"
+          echo "NATIVE_METAL_DIR=$NATIVE_METAL_DIR" >> "$CM_ENV"
+          echo "UNIXNU_NATIVEMETAL_DIR=$NATIVE_METAL_DIR" >> "$CM_ENV"
+          export PATH="$HOME/.cargo/bin:$BISON_PREFIX/bin:/opt/homebrew/opt/python@3.14/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+          echo "PATH=$PATH" >> "$CM_ENV"
+          RUST_CHANNEL="stable"
+          if [ -f ../NativeMetal/rust-toolchain.toml ]; then
+            RUST_CHANNEL=$(python3 - <<'PY'
+          import tomllib
+          print(tomllib.load(open('../NativeMetal/rust-toolchain.toml','rb'))['toolchain'].get('channel','stable'))
+          PY
+            )
+          fi
+          rustup toolchain install "$RUST_CHANNEL" --profile minimal --component rust-src || true
+          rustup default "$RUST_CHANNEL" || true
+          python3 --version
+      - name: Prepare and package macOS
+        script: |
+          set -e
+          export PATH="$HOME/.cargo/bin:$(brew --prefix bison)/bin:/opt/homebrew/opt/python@3.14/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+          python3 scripts/prepare-sheng-dualboot.py
+          SEED_DIR="UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos/runtime"
+          mkdir -p "$SEED_DIR"
+          if [ ! -f "$SEED_DIR/data.dbr" ]; then
+            # Keep a persistent seed across builds for the same installation.
+            echo "No saved seed in cache; init_data will create one."
+          fi
+          export UNIXNU_DATA_GIB=96 INIT_DATA=true UNIXNU_UNIQUE_CHIP_ID=00000001
+          export UNIXNU_LAB_PASSWORD="${UNIXNU_LAB_PASSWORD:-password}"
+          export GITHUB_TOKEN="${GITHUB_TOKEN:-}"
+          scripts/package.sh --os macos --page-size 16k --ram 8gb --gpu-backend native \
+            --unixnu ../UniXNU --uefi ../uefi-sheng --init-data
+      - name: Build authenticated root image and save seed
+        script: |
+          set -e
+          export PATH="/opt/homebrew/opt/python@3.14/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+          export GITHUB_TOKEN="${GITHUB_TOKEN:-}"
+          cd ../UniXNU
+          python3 ../device/scripts/build-sheng-root.py --core . --device ../device
+          cd "$CM_BUILD_DIR"
+          SEED_DIR="UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos/runtime"
+          if [ -f "$SEED_DIR/data.dbr" ]; then
+            mkdir -p .seed-cache
+            cp "$SEED_DIR/data.dbr" .seed-cache/data.dbr
+          fi
