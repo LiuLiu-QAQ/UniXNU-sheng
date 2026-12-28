@@ -10,12 +10,14 @@ workflows:
         - $HOME/Library/Caches/Homebrew
         - $CM_BUILD_DIR/.seed-cache
     artifacts:
-      - UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos/boot/boot*.img
-      - UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos/payload/payload.img
-      - UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos/kernel/kernel.macho
-      - UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos/package.manifest.json
-      - UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos/userdata/*.zst
-      - UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos/userdata/*.json
+      - $CM_BUILD_DIR/../UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos/boot/boot*.img
+      - $CM_BUILD_DIR/../UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos/payload/payload.img
+      - $CM_BUILD_DIR/../UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos/kernel/kernel.macho
+      - $CM_BUILD_DIR/../UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos/package.manifest.json
+      - $CM_BUILD_DIR/../UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos/userdata/*.zst
+      - $CM_BUILD_DIR/../UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos/userdata/*.json
+      - $CM_BUILD_DIR/../UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos/runtime/data.dbr
+      - $CM_BUILD_DIR/../UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos/runtime/inputs.json
       - sheng-dualboot-build.json
     scripts:
       - name: Checkout pinned sources and restore seed
@@ -93,12 +95,13 @@ workflows:
           export PATH="/opt/homebrew/opt/python@3.14/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
           export GITHUB_TOKEN="${GITHUB_TOKEN:-}"
           DEVICE_DIR="$CM_BUILD_DIR"
-          cd "$DEVICE_DIR/../UniXNU"
+          CORE_DIR="$DEVICE_DIR/../UniXNU"
+          cd "$CORE_DIR"
           python3 "$DEVICE_DIR/scripts/build-sheng-root.py" \
             --core "$PWD" \
             --device "$DEVICE_DIR"
           cd "$DEVICE_DIR"
-          SEED_DIR="UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos/runtime"
+          SEED_DIR="$CORE_DIR/out/sheng/macos-27.3-26C5035r/sheng_macos/runtime"
           if [ -f "$SEED_DIR/data.dbr" ]; then
             mkdir -p .seed-cache
             cp "$SEED_DIR/data.dbr" .seed-cache/data.dbr
