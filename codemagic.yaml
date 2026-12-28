@@ -92,9 +92,12 @@ workflows:
           set -e
           export PATH="/opt/homebrew/opt/python@3.14/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
           export GITHUB_TOKEN="${GITHUB_TOKEN:-}"
-          cd ../UniXNU
-          python3 ../device/scripts/build-sheng-root.py --core . --device ../device
-          cd "$CM_BUILD_DIR"
+          DEVICE_DIR="$CM_BUILD_DIR"
+          cd "$DEVICE_DIR/../UniXNU"
+          python3 "$DEVICE_DIR/scripts/build-sheng-root.py" \
+            --core "$PWD" \
+            --device "$DEVICE_DIR"
+          cd "$DEVICE_DIR"
           SEED_DIR="UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos/runtime"
           if [ -f "$SEED_DIR/data.dbr" ]; then
             mkdir -p .seed-cache
