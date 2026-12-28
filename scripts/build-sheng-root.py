@@ -129,7 +129,7 @@ def main():
     from unixnu.ipsw import Ipsw
     opts=cli.parser().parse_args(['build','userdata','-D',str(args.device.resolve()),'--os','macos-27']); ctx=Context(opts)
     spec=ctx.board['userdata']; capacity=(spec['last_lba']-spec['first_lba']+1)*spec.get('lba_bytes',4096)
-    if capacity!=CAPACITY or ctx.config_name!='sheng_macos': raise ValueError('Unexpected capacity or OS')
+    if capacity!=CAPACITY or ctx.work.name!='sheng_macos': raise ValueError('Unexpected capacity or OS')
     source=Ipsw(ctx); policies=args.device.resolve()/'scripts/policies/macos-27.3-26C5035r'; windows=[]
     anchor=(policies/'OS/trusted-key.bin').read_bytes()
     with (ctx.work/'kernel/kernel.macho').open('rb') as kernel,mmap.mmap(kernel.fileno(),0,access=mmap.ACCESS_READ) as view:
