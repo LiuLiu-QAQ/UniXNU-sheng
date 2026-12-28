@@ -25,8 +25,8 @@ unixnu 已作为 /dev/block/sda30（GPT 第 30 项）落盘并 verify PASS，共
 - 在 CI checkout 中将固定 ShengUfs d9cdb02 的 RootLayout.h 改为查找 unixnu。
   原 git pin 不变，修改后文件 SHA-256 记录在 sheng-dualboot-build.json。
 - boot 限制为 201326592 字节（192MiB），使用 8GB RAM SKU。
-- 核心固定 1fdfbc52d9d3aa72e29ac7ff686a02887d22c1eb；NativeMetal 固定
-  100be55dc19f8387753a0dee00e3eee9fc9fedf5；UEFI 沿用首发 f8cd5789。
+- 核心固定 e839161d2405ef2fcb4bea26ba72e6203aabc1bf；NativeMetal 固定
+  6e484f522ef620d1fa93a58a32f3f27ea054b43e；UEFI 沿用首发 f8cd5789。
 - 独立 Data seed 缓存前缀避免复用原 210GiB 种子。
 - Python 3.14 直接流式压缩 OS/SystemOS/App 与配套 vroot 表，不生成 17GiB
   原始中间文件。检查 RSA3072 签名、窗口哈希、每块哈希、内核 owner anchor，

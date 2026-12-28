@@ -24,10 +24,10 @@ workflows:
           git submodule update --init --recursive
           cd ..
           git clone https://github.com/UniXNU/UniXNU.git
-          git -C UniXNU checkout 1fdfbc52d9d3aa72e29ac7ff686a02887d22c1eb
+          git -C UniXNU checkout e839161d2405ef2fcb4bea26ba72e6203aabc1bf
           git -C UniXNU submodule update --init --recursive
           git clone https://github.com/UniXNU/NativeMetal.git
-          git -C NativeMetal checkout 100be55dc19f8387753a0dee00e3eee9fc9fedf5
+          git -C NativeMetal checkout 6e484f522ef620d1fa93a58a32f3f27ea054b43e
           git clone https://github.com/UniXNU/uefi-sheng.git
           git -C uefi-sheng checkout f8cd5789f33614fabee0901fbb512b050efbaa58
           cd "$CM_BUILD_DIR"
