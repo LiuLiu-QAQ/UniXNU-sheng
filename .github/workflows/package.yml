@@ -36,7 +36,7 @@ on:
       init_data:
         description: "Create a NEW installation seed if no saved seed exists (macos / iPadOS 27)"
         type: boolean
-        default: true
+        default: false
       data_size_gib:
         description: "Optional Data partition size in GiB (empty: board.toml default)"
         type: string
@@ -319,28 +319,9 @@ jobs:
         env:
           INIT_DATA: ${{ inputs.init_data }}
           WORK_DIR: ${{ steps.refs.outputs.work_dir }}
-        run: |
-          python3 - <<'PY'
-          import hashlib, json, os, pathlib, urllib.request
-          inputs = json.loads(pathlib.Path(os.environ['GITHUB_EVENT_PATH']).read_text()).get('inputs', {})
-          path = pathlib.Path(os.environ['WORK_DIR']) / 'runtime/data.dbr'
-          url = (inputs.get('data_seed_url') or '').strip()
-          digest = (inputs.get('data_seed_sha256') or '').strip().lower()
-          if url:
-              print('::add-mask::' + url)
-              if not url.startswith('https://') or len(digest) != 64 or any(c not in '0123456789abcdef' for c in digest):
-                  raise SystemExit('A seed URL requires HTTPS and its SHA-256')
-              with urllib.request.urlopen(url, timeout=120) as source:
-                  data = source.read(64 * 1024 * 1024 + 1)
-              if len(data) > 64 * 1024 * 1024 or hashlib.sha256(data).hexdigest() != digest:
-                  raise SystemExit('Seed size or SHA-256 mismatch')
-              if path.exists() and path.read_bytes() != data:
-                  raise SystemExit('Saved seed differs; preserve and inspect it instead of replacing this installation')
-              path.parent.mkdir(parents=True, exist_ok=True)
-              path.write_bytes(data)
-          if not path.is_file() and os.environ['INIT_DATA'] != 'true':
-              raise SystemExit('No saved seed. Supply the ORIGINAL seed for an existing installation, or select init_data for a FIRST installation')
-          PY
+          DATA_SEED_URL: ${{ inputs.data_seed_url || secrets.DATA_SEED_URL }}
+          DATA_SEED_SHA256: ${{ inputs.data_seed_sha256 || secrets.DATA_SEED_SHA256 }}
+        run: python3 device/scripts/restore-data-seed.py
 
       - name: package
         working-directory: device

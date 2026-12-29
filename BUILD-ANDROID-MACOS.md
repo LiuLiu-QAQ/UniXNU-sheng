@@ -1,10 +1,15 @@
 # sheng Android/macOS build candidate
 
-This branch targets the inspected 8 GiB / 256 GB sheng tablet. It starts from device
-v1.0.0, pins the core, NativeMetal and UEFI sources, and prepares a separate unixnu
-partition with 96 GiB of persistent Data. The tablet has not been repartitioned.
+Branch android-macos-8gb-256gb-v1.1.0 merges device v1.1.0 (f9d82c2) with the
+8 GiB / 256 GB dual-boot branch (70b5ecf). It targets the existing 116 GiB unixnu
+partition with 96 GiB of persistent Data. See configs/companion-pins.toml for revisions.
 
-Run package with os=macos, page_size=16k, ram=8gb, init_data=true and data_size_gib=96.
+For upgrades, run package with os=macos, page_size=16k, ram=8gb, init_data=false
+and data_size_gib=96, or use Codemagic macos-dualboot with INIT_DATA=false.
+Keep the original platform ID. Set DATA_SEED_SHA256 to the original data.dbr hash
+from inputs.json. If the cache is empty, supply a temporary private HTTPS link
+as DATA_SEED_URL. Store both values in CI secrets. Enable initialization only
+when creating a new installation. Preserve the existing root and Data on upgrades.
 The workflow patches the pinned ShengUfs root selector in its checkout, records the
 changed source hash, and limits boot images to 192 MiB.
 

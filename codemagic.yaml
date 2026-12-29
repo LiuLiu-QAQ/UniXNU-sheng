@@ -20,23 +20,24 @@ workflows:
       - $CM_BUILD_DIR/../UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos/runtime/inputs.json
       - sheng-dualboot-build.json
     scripts:
-      - name: Checkout pinned sources and restore seed
+      - name: Check out pinned sources
         script: |
           set -e
+          brew install python@3.14
           git submodule update --init --recursive
-          cd ..
-          git clone https://github.com/UniXNU/UniXNU.git
-          git -C UniXNU checkout e839161d2405ef2fcb4bea26ba72e6203aabc1bf
-          git -C UniXNU submodule update --init --recursive
-          git clone https://github.com/UniXNU/NativeMetal.git
-          git -C NativeMetal checkout 6e484f522ef620d1fa93a58a32f3f27ea054b43e
-          git clone https://github.com/UniXNU/uefi-sheng.git
-          git -C uefi-sheng checkout f8cd5789f33614fabee0901fbb512b050efbaa58
-          cd "$CM_BUILD_DIR"
-          mkdir -p UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos/runtime
-          if [ -f .seed-cache/data.dbr ]; then
-            cp .seed-cache/data.dbr UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos/runtime/data.dbr
-          fi
+          "$(brew --prefix python@3.14)/bin/python3.14" - <<'PY'
+          import subprocess
+          import tomllib
+
+          with open("configs/companion-pins.toml", "rb") as source:
+              pins = tomllib.load(source)["companion"]
+          for name, directory in [("unixnu", "../UniXNU"), ("nativemetal", "../NativeMetal"), ("uefi", "../uefi-sheng")]:
+              pin = pins[name]
+              url = f"https://github.com/{pin['repository']}.git"
+              subprocess.run(["git", "clone", url, directory], check=True)
+              subprocess.run(["git", "-C", directory, "checkout", "--detach", pin["commit"]], check=True)
+          PY
+          git -C ../UniXNU submodule update --init --recursive
       - name: Select Xcode and install tools
         script: |
           set -e
@@ -48,7 +49,7 @@ workflows:
           export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
           echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$CM_ENV"
           xcodebuild -version
-          brew install python@3.14 dtc llvm lld cmake mtools ninja bison pkgconf blacktop/tap/ipsw unifdef zstd openssl@3 glslang
+          brew install dtc llvm lld cmake mtools ninja bison pkgconf blacktop/tap/ipsw unifdef zstd openssl@3 glslang
           LLVM_PREFIX=$(brew --prefix llvm)
           LLD_PREFIX=$(brew --prefix lld)
           BISON_PREFIX=$(brew --prefix bison)
@@ -78,17 +79,22 @@ workflows:
           set -e
           export PATH="$HOME/.cargo/bin:$(brew --prefix bison)/bin:/opt/homebrew/opt/python@3.14/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
           python3 scripts/prepare-sheng-dualboot.py
-          SEED_DIR="UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos/runtime"
-          mkdir -p "$SEED_DIR"
-          if [ ! -f "$SEED_DIR/data.dbr" ]; then
-            # Keep a persistent seed across builds for the same installation.
-            echo "No saved seed in cache; init_data will create one."
+          export WORK_DIR="$CM_BUILD_DIR/../UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos"
+          export INIT_DATA="${INIT_DATA:-false}"
+          if [ -f .seed-cache/data.dbr ]; then
+            mkdir -p "$WORK_DIR/runtime"
+            cp .seed-cache/data.dbr "$WORK_DIR/runtime/data.dbr"
           fi
-          export UNIXNU_DATA_GIB=96 INIT_DATA=true UNIXNU_UNIQUE_CHIP_ID=00000001
+          python3 scripts/restore-data-seed.py
+          export UNIXNU_DATA_GIB=96 UNIXNU_UNIQUE_CHIP_ID=00000001
           export UNIXNU_LAB_PASSWORD="${UNIXNU_LAB_PASSWORD:-password}"
           export GITHUB_TOKEN="${GITHUB_TOKEN:-}"
+          set --
+          if [ "$INIT_DATA" = true ]; then
+            set -- --init-data
+          fi
           scripts/package.sh --os macos --page-size 16k --ram 8gb --gpu-backend native \
-            --unixnu ../UniXNU --uefi ../uefi-sheng --init-data
+            --unixnu ../UniXNU --uefi ../uefi-sheng "$@"
       - name: Build authenticated root image and save seed
         script: |
           set -e
